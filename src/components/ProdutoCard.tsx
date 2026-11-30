@@ -89,13 +89,16 @@ const styles = StyleSheet.create({
   },
   acoes: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: spacing.sm,
     marginTop: spacing.md,
   },
+  // Tamanho fixo (e não flex: 1) para os botões não esticarem com a largura do card na Web.
   botaoAcao: {
-    flex: 1,
+    minWidth: 104,
     borderRadius: radius.sm,
     paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.lg,
     alignItems: 'center',
   },
   botaoVer: {

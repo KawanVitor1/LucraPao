@@ -50,6 +50,7 @@ export function ProdutosScreen() {
         showsHorizontalScrollIndicator={false}
         data={CATEGORIAS}
         keyExtractor={(item) => item}
+        style={styles.filtrosLista}
         contentContainerStyle={styles.filtros}
         renderItem={({ item }) => {
           const ativo = item === categoria;
@@ -127,17 +128,21 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
+  // Na Web, a lista horizontal cresce na vertical e estica os chips; flexGrow: 0 mantém a altura do conteúdo.
+  filtrosLista: {
+    flexGrow: 0,
+  },
   filtros: {
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
     gap: spacing.sm,
+    alignItems: 'center',
   },
   filtroChip: {
     borderRadius: radius.pill,
     paddingVertical: spacing.xs + 2,
     paddingHorizontal: spacing.md,
     backgroundColor: colors.surfaceAlt,
-    marginRight: spacing.sm,
   },
   filtroChipAtivo: {
     backgroundColor: colors.crust,
