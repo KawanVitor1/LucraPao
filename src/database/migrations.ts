@@ -1,11 +1,12 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { fornecedoresIniciais, ingredientesIniciais } from './catalogoInicial';
+import { chaveDeComparacao } from '../utils/ingredientes';
+import { FORNECEDOR_USUARIO, fornecedoresIniciais, ingredientesIniciais } from './catalogoInicial';
 
 export const NOME_BANCO = 'lucrapao.db';
 
 // Versão do esquema, guardada pelo próprio SQLite em PRAGMA user_version.
 // Para alterar o esquema no futuro: some 1 aqui e acrescente um bloco `if (versao < N)` abaixo.
-const VERSAO_ATUAL = 1;
+const VERSAO_ATUAL = 3;
 
 const ESQUEMA_V1 = `
   CREATE TABLE fornecedores (
@@ -80,6 +81,46 @@ export async function migrarBanco(db: SQLiteDatabase) {
             preco.atualizadoEm
           );
         }
+      }
+    }
+
+    // Versão 2: unidade própria em cada item da receita e proteção contra ingredientes duplicados.
+    if (versao < 2) {
+      // Antes da versão 2, a quantidade era sempre na unidade do ingrediente. Copiar essa unidade
+      // para os itens que já existem mantém as receitas antigas com o mesmo significado e o mesmo custo.
+      await db.execAsync(`
+        ALTER TABLE itens_receita ADD COLUMN unidade TEXT;
+        UPDATE itens_receita
+           SET unidade = (SELECT unidade FROM ingredientes WHERE ingredientes.id = itens_receita.ingrediente_id);
+        ALTER TABLE ingredientes ADD COLUMN chave_nome TEXT;
+      `);
+
+      await db.runAsync(
+        'INSERT OR IGNORE INTO fornecedores (id, nome) VALUES (?, ?)',
+        FORNECEDOR_USUARIO.id,
+        FORNECEDOR_USUARIO.nome
+      );
+
+      const existentes = await db.getAllAsync<{ id: string; nome: string }>(
+        'SELECT id, nome FROM ingredientes'
+      );
+      for (const ingrediente of existentes) {
+        await db.runAsync(
+          'UPDATE ingredientes SET chave_nome = ? WHERE id = ?',
+          chaveDeComparacao(ingrediente.nome),
+          ingrediente.id
+        );
+      }
+      await db.execAsync(
+        'CREATE UNIQUE INDEX idx_ingredientes_chave_nome ON ingredientes(chave_nome);'
+      );
+    }
+
+    // Versão 3: marca quais ingredientes são os predefinidos do sistema (esses não podem ser editados).
+    if (versao < 3) {
+      await db.execAsync('ALTER TABLE ingredientes ADD COLUMN padrao INTEGER NOT NULL DEFAULT 0;');
+      for (const ingrediente of ingredientesIniciais) {
+        await db.runAsync('UPDATE ingredientes SET padrao = 1 WHERE id = ?', ingrediente.id);
       }
     }
 

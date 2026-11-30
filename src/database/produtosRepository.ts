@@ -1,5 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
-import type { ItemReceita, Produto } from '../types';
+import type { ItemReceita, Produto, UnidadeMedida } from '../types';
 import { gerarId } from '../utils/id';
 
 /** Dados de um produto antes de ele ter um id (ou seja, antes de ser salvo). */
@@ -18,7 +18,15 @@ interface ItemLinha {
   produto_id: string;
   ingrediente_id: string;
   quantidade: number;
+  unidade: string;
 }
+
+// A unidade do item vem da própria linha; se estiver vazia (dado antigo), usa a do ingrediente.
+// Quem usa esta consulta deve ordenar por `ir.rowid`, para a receita manter a ordem em que foi cadastrada.
+const SELECT_ITENS = `
+  SELECT ir.produto_id, ir.ingrediente_id, ir.quantidade, COALESCE(ir.unidade, i.unidade) AS unidade
+    FROM itens_receita ir
+    JOIN ingredientes i ON i.id = ir.ingrediente_id`;
 
 function montarProduto(linha: ProdutoLinha, itens: ItemLinha[]): Produto {
   return {
@@ -30,17 +38,22 @@ function montarProduto(linha: ProdutoLinha, itens: ItemLinha[]): Produto {
     imagemEmoji: linha.imagem_emoji,
     itensReceita: itens
       .filter((item) => item.produto_id === linha.id)
-      .map((item) => ({ ingredienteId: item.ingrediente_id, quantidade: item.quantidade })),
+      .map((item) => ({
+        ingredienteId: item.ingrediente_id,
+        quantidade: item.quantidade,
+        unidade: item.unidade as UnidadeMedida,
+      })),
   };
 }
 
 async function gravarItens(db: SQLiteDatabase, produtoId: string, itens: ItemReceita[]) {
   for (const item of itens) {
     await db.runAsync(
-      'INSERT INTO itens_receita (produto_id, ingrediente_id, quantidade) VALUES (?, ?, ?)',
+      'INSERT INTO itens_receita (produto_id, ingrediente_id, quantidade, unidade) VALUES (?, ?, ?, ?)',
       produtoId,
       item.ingredienteId,
-      item.quantidade
+      item.quantidade,
+      item.unidade
     );
   }
 }
@@ -50,7 +63,7 @@ export async function listarProdutos(db: SQLiteDatabase): Promise<Produto[]> {
   const linhas = await db.getAllAsync<ProdutoLinha>(
     'SELECT * FROM produtos ORDER BY nome COLLATE NOCASE'
   );
-  const itens = await db.getAllAsync<ItemLinha>('SELECT * FROM itens_receita');
+  const itens = await db.getAllAsync<ItemLinha>(`${SELECT_ITENS} ORDER BY ir.rowid`);
   return linhas.map((linha) => montarProduto(linha, itens));
 }
 
@@ -59,7 +72,7 @@ export async function buscarProduto(db: SQLiteDatabase, id: string): Promise<Pro
   const linha = await db.getFirstAsync<ProdutoLinha>('SELECT * FROM produtos WHERE id = ?', id);
   if (!linha) return null;
   const itens = await db.getAllAsync<ItemLinha>(
-    'SELECT * FROM itens_receita WHERE produto_id = ?',
+    `${SELECT_ITENS} WHERE ir.produto_id = ? ORDER BY ir.rowid`,
     id
   );
   return montarProduto(linha, itens);

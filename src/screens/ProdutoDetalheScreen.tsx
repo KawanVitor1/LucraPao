@@ -8,6 +8,7 @@ import { excluirProduto } from '../database/produtosRepository';
 import { Produto } from '../types';
 import { calcularCustoProduto, formatarMoeda, formatarPercentual, melhorPreco } from '../utils/calculos';
 import { confirmar } from '../utils/confirmar';
+import { formatarQuantidade, rotuloUnidade } from '../utils/unidades';
 import { colors, radius, spacing, typography, shadow } from '../theme/theme';
 
 interface ProdutoDetalheScreenProps {
@@ -86,11 +87,13 @@ export function ProdutoDetalheScreen({ produto }: ProdutoDetalheScreenProps) {
               <View style={styles.ingredienteInfo}>
                 <Text style={styles.ingredienteNome}>{ingrediente.nome}</Text>
                 <Text style={styles.ingredientePreco}>
-                  {preco ? `${formatarMoeda(preco.preco)} / ${ingrediente.unidade}` : 'sem preço cadastrado'}
+                  {preco
+                    ? `${formatarMoeda(preco.preco)} / ${rotuloUnidade(ingrediente.unidade)}`
+                    : 'sem preço cadastrado'}
                 </Text>
               </View>
               <Text style={styles.ingredienteQuantidade}>
-                {item.quantidade} {ingrediente.unidade}
+                {formatarQuantidade(item.quantidade, item.unidade)}
               </Text>
             </View>
           );

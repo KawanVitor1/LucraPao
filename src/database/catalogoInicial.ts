@@ -10,9 +10,13 @@ export const fornecedoresIniciais: Fornecedor[] = [
   { id: 'f3', nome: 'Mercado do Seu Zé' },
 ];
 
+// Fornecedor usado nos ingredientes que o próprio usuário cadastra (que informa só o preço, sem fornecedor).
+export const FORNECEDOR_USUARIO: Fornecedor = { id: 'f-usuario', nome: 'Preço informado por você' };
+
 export const ingredientesIniciais: Ingrediente[] = [
   {
     id: 'i1',
+    padrao: true,
     nome: 'Farinha de trigo',
     unidade: 'kg',
     precos: [
@@ -22,6 +26,7 @@ export const ingredientesIniciais: Ingrediente[] = [
   },
   {
     id: 'i2',
+    padrao: true,
     nome: 'Açúcar refinado',
     unidade: 'kg',
     precos: [
@@ -31,6 +36,7 @@ export const ingredientesIniciais: Ingrediente[] = [
   },
   {
     id: 'i3',
+    padrao: true,
     nome: 'Ovos',
     unidade: 'unidade',
     precos: [
@@ -40,12 +46,14 @@ export const ingredientesIniciais: Ingrediente[] = [
   },
   {
     id: 'i4',
+    padrao: true,
     nome: 'Manteiga',
     unidade: 'kg',
     precos: [{ fornecedorId: 'f2', preco: 32.0, atualizadoEm: '2026-08-22' }],
   },
   {
     id: 'i5',
+    padrao: true,
     nome: 'Chocolate em pó',
     unidade: 'kg',
     precos: [
