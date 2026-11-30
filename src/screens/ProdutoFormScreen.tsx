@@ -9,7 +9,10 @@ import {
   SafeAreaView,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ingredientes as todosIngredientes } from '../data/mockData';
+import { useSQLiteContext } from 'expo-sqlite';
+import { Carregando } from '../components/Carregando';
+import { useIngredientes } from '../database/hooks';
+import { atualizarProduto, criarProduto, DadosProduto } from '../database/produtosRepository';
 import { ItemReceita, Produto } from '../types';
 import { calcularCustoProduto, formatarMoeda, formatarPercentual, melhorPreco } from '../utils/calculos';
 import { colors, radius, spacing, typography, shadow } from '../theme/theme';
@@ -20,6 +23,11 @@ interface ProdutoFormScreenProps {
 
 export function ProdutoFormScreen({ produtoExistente }: ProdutoFormScreenProps) {
   const router = useRouter();
+  const db = useSQLiteContext();
+  const ingredientesBanco = useIngredientes();
+  const todosIngredientes = ingredientesBanco ?? [];
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
   const [nome, setNome] = useState(produtoExistente?.nome ?? '');
   const [categoria, setCategoria] = useState(produtoExistente?.categoria ?? '');
   const [rendimento, setRendimento] = useState(String(produtoExistente?.rendimento ?? '1'));
@@ -52,6 +60,36 @@ export function ProdutoFormScreen({ produtoExistente }: ProdutoFormScreenProps) 
     }
   }
 
+  async function salvar() {
+    if (salvando) return;
+    if (!nome.trim()) {
+      setErro('Informe o nome do produto.');
+      return;
+    }
+
+    setSalvando(true);
+    setErro(null);
+    try {
+      const dados: DadosProduto = {
+        nome: nome.trim(),
+        categoria: categoria.trim(),
+        rendimento: produtoCalculado.rendimento,
+        precoVenda: produtoCalculado.precoVenda,
+        itensReceita,
+        imagemEmoji: produtoCalculado.imagemEmoji,
+      };
+      if (produtoExistente) {
+        await atualizarProduto(db, { ...dados, id: produtoExistente.id });
+      } else {
+        await criarProduto(db, dados);
+      }
+      voltar();
+    } catch {
+      setErro('Não foi possível salvar o produto. Tente novamente.');
+      setSalvando(false);
+    }
+  }
+
   function adicionarIngrediente(ingredienteId: string) {
     if (itensReceita.some((i) => i.ingredienteId === ingredienteId)) return;
     setItensReceita((atual) => [...atual, { ingredienteId, quantidade: 0 }]);
@@ -71,6 +109,8 @@ export function ProdutoFormScreen({ produtoExistente }: ProdutoFormScreenProps) 
   const ingredientesDisponiveis = todosIngredientes.filter(
     (ing) => !itensReceita.some((item) => item.ingredienteId === ing.id)
   );
+
+  if (!ingredientesBanco) return <Carregando />;
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -192,8 +232,14 @@ export function ProdutoFormScreen({ produtoExistente }: ProdutoFormScreenProps) 
           />
         </View>
 
-        <Pressable style={styles.botaoSalvar} onPress={voltar}>
-          <Text style={styles.botaoSalvarTexto}>Salvar produto</Text>
+        {erro && <Text style={styles.erro}>{erro}</Text>}
+
+        <Pressable
+          style={[styles.botaoSalvar, salvando && styles.botaoSalvarDesativado]}
+          onPress={salvar}
+          disabled={salvando}
+        >
+          <Text style={styles.botaoSalvarTexto}>{salvando ? 'Salvando...' : 'Salvar produto'}</Text>
         </Pressable>
       </ScrollView>
     </SafeAreaView>
@@ -389,6 +435,14 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
     alignItems: 'center',
     marginTop: spacing.lg,
+  },
+  botaoSalvarDesativado: {
+    opacity: 0.6,
+  },
+  erro: {
+    color: colors.cost,
+    fontSize: typography.size.body,
+    marginTop: spacing.md,
   },
   botaoSalvarTexto: {
     color: colors.textOnCrust,

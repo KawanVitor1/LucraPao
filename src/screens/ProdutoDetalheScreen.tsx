@@ -1,9 +1,13 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, SafeAreaView } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ingredientes as todosIngredientes } from '../data/mockData';
+import { useSQLiteContext } from 'expo-sqlite';
+import { Carregando } from '../components/Carregando';
+import { useIngredientes } from '../database/hooks';
+import { excluirProduto } from '../database/produtosRepository';
 import { Produto } from '../types';
 import { calcularCustoProduto, formatarMoeda, formatarPercentual, melhorPreco } from '../utils/calculos';
+import { confirmar } from '../utils/confirmar';
 import { colors, radius, spacing, typography, shadow } from '../theme/theme';
 
 interface ProdutoDetalheScreenProps {
@@ -12,8 +16,32 @@ interface ProdutoDetalheScreenProps {
 
 export function ProdutoDetalheScreen({ produto }: ProdutoDetalheScreenProps) {
   const router = useRouter();
+  const db = useSQLiteContext();
+  const ingredientesBanco = useIngredientes();
+  const [excluindo, setExcluindo] = useState(false);
+
+  if (!ingredientesBanco) return <Carregando />;
+
+  const todosIngredientes = ingredientesBanco;
   const custo = calcularCustoProduto(produto, todosIngredientes);
   const lucroPositivo = custo.lucroUnitario >= 0;
+
+  async function excluir() {
+    if (excluindo) return;
+    const confirmado = await confirmar(
+      'Excluir produto',
+      `Tem certeza que deseja excluir "${produto.nome}"? Essa ação não pode ser desfeita.`
+    );
+    if (!confirmado) return;
+
+    setExcluindo(true);
+    try {
+      await excluirProduto(db, produto.id);
+      router.dismissTo('/produtos');
+    } catch {
+      setExcluindo(false);
+    }
+  }
 
   function voltar() {
     if (router.canGoBack()) {
@@ -92,6 +120,14 @@ export function ProdutoDetalheScreen({ produto }: ProdutoDetalheScreenProps) {
           onPress={() => router.push(`/produto/editar/${produto.id}`)}
         >
           <Text style={styles.botaoEditarTexto}>Editar produto</Text>
+        </Pressable>
+
+        <Pressable
+          style={[styles.botaoExcluir, excluindo && styles.botaoExcluirDesativado]}
+          onPress={excluir}
+          disabled={excluindo}
+        >
+          <Text style={styles.botaoExcluirTexto}>{excluindo ? 'Excluindo...' : 'Excluir produto'}</Text>
         </Pressable>
       </ScrollView>
     </SafeAreaView>
@@ -244,6 +280,21 @@ const styles = StyleSheet.create({
   },
   botaoEditarTexto: {
     color: colors.textOnCrust,
+    fontSize: typography.size.body,
+    fontWeight: typography.weight.bold,
+  },
+  botaoExcluir: {
+    backgroundColor: colors.costBg,
+    borderRadius: radius.md,
+    paddingVertical: spacing.md,
+    alignItems: 'center',
+    marginTop: spacing.sm,
+  },
+  botaoExcluirDesativado: {
+    opacity: 0.6,
+  },
+  botaoExcluirTexto: {
+    color: colors.cost,
     fontSize: typography.size.body,
     fontWeight: typography.weight.bold,
   },
