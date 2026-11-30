@@ -9,9 +9,16 @@ interface ProdutoCardProps {
   ingredientes: Ingrediente[];
   onVisualizar?: () => void;
   onEditar?: () => void;
+  onExcluir?: () => void;
 }
 
-export function ProdutoCard({ produto, ingredientes, onVisualizar, onEditar }: ProdutoCardProps) {
+export function ProdutoCard({
+  produto,
+  ingredientes,
+  onVisualizar,
+  onEditar,
+  onExcluir,
+}: ProdutoCardProps) {
   const { custoUnitario, lucroUnitario, margemLucro } = calcularCustoProduto(
     produto,
     ingredientes
@@ -57,7 +64,7 @@ export function ProdutoCard({ produto, ingredientes, onVisualizar, onEditar }: P
       </View>
     </Pressable>
 
-    {(onVisualizar || onEditar) && (
+    {(onVisualizar || onEditar || onExcluir) && (
       <View style={styles.acoes}>
         {onVisualizar && (
           <Pressable style={[styles.botaoAcao, styles.botaoVer]} onPress={onVisualizar}>
@@ -67,6 +74,16 @@ export function ProdutoCard({ produto, ingredientes, onVisualizar, onEditar }: P
         {onEditar && (
           <Pressable style={[styles.botaoAcao, styles.botaoEditar]} onPress={onEditar}>
             <Text style={styles.botaoEditarTexto}>Editar</Text>
+          </Pressable>
+        )}
+        {onExcluir && (
+          <Pressable
+            style={[styles.botaoAcao, styles.botaoExcluir]}
+            onPress={onExcluir}
+            accessibilityRole="button"
+            accessibilityLabel={`Excluir ${produto.nome}`}
+          >
+            <Text style={styles.botaoExcluirTexto}>Excluir</Text>
           </Pressable>
         )}
       </View>
@@ -111,6 +128,15 @@ const styles = StyleSheet.create({
   },
   botaoEditar: {
     backgroundColor: colors.crust,
+  },
+  // Mesma cor de "excluir" da tela de visualização: fundo claro de custo e texto terracota.
+  botaoExcluir: {
+    backgroundColor: colors.costBg,
+  },
+  botaoExcluirTexto: {
+    fontSize: typography.size.label,
+    fontWeight: typography.weight.medium,
+    color: colors.cost,
   },
   botaoEditarTexto: {
     fontSize: typography.size.label,

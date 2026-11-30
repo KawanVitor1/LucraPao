@@ -8,10 +8,20 @@ import { buscarProduto, listarProdutos } from './produtosRepository';
 // Os hooks devolvem `null` enquanto carregam. Assim a tela diferencia
 // "ainda carregando" de "carregou e não há nada" (lista vazia).
 
-/** Todos os produtos. Recarrega toda vez que a tela volta a ficar em foco. */
-export function useProdutos(): Produto[] | null {
+/**
+ * Todos os produtos e uma função para recarregá-los (ex.: depois de excluir um).
+ * Recarrega também toda vez que a tela volta a ficar em foco.
+ */
+export function useProdutosComRecarga(): {
+  produtos: Produto[] | null;
+  recarregar: () => Promise<void>;
+} {
   const db = useSQLiteContext();
   const [produtos, setProdutos] = useState<Produto[] | null>(null);
+
+  const recarregar = useCallback(async () => {
+    setProdutos(await listarProdutos(db));
+  }, [db]);
 
   useFocusEffect(
     useCallback(() => {
@@ -25,7 +35,12 @@ export function useProdutos(): Produto[] | null {
     }, [db])
   );
 
-  return produtos;
+  return { produtos, recarregar };
+}
+
+/** Todos os produtos. Recarrega toda vez que a tela volta a ficar em foco. */
+export function useProdutos(): Produto[] | null {
+  return useProdutosComRecarga().produtos;
 }
 
 /**
