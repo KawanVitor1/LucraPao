@@ -58,20 +58,35 @@ export function useProduto(id: string | undefined): { produto: Produto | null; c
   return estado;
 }
 
-/** Todos os ingredientes (com preços por fornecedor). */
-export function useIngredientes(): Ingrediente[] | null {
+/** Todos os ingredientes (com preços por fornecedor) e uma função para recarregá-los (ex.: depois de cadastrar um novo). */
+export function useIngredientesComRecarga(): {
+  ingredientes: Ingrediente[] | null;
+  recarregar: () => Promise<void>;
+} {
   const db = useSQLiteContext();
   const [ingredientes, setIngredientes] = useState<Ingrediente[] | null>(null);
 
-  useEffect(() => {
-    let ativo = true;
-    listarIngredientes(db).then((lista) => {
-      if (ativo) setIngredientes(lista);
-    });
-    return () => {
-      ativo = false;
-    };
+  const recarregar = useCallback(async () => {
+    setIngredientes(await listarIngredientes(db));
   }, [db]);
 
-  return ingredientes;
+  // Recarrega quando a tela volta ao foco, para refletir ingredientes editados em outra tela.
+  useFocusEffect(
+    useCallback(() => {
+      let ativo = true;
+      listarIngredientes(db).then((lista) => {
+        if (ativo) setIngredientes(lista);
+      });
+      return () => {
+        ativo = false;
+      };
+    }, [db])
+  );
+
+  return { ingredientes, recarregar };
+}
+
+/** Todos os ingredientes (com preços por fornecedor). */
+export function useIngredientes(): Ingrediente[] | null {
+  return useIngredientesComRecarga().ingredientes;
 }

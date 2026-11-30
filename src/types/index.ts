@@ -19,12 +19,16 @@ export interface Ingrediente {
   id: string;
   nome: string;
   unidade: UnidadeMedida;
+  padrao: boolean; // true: ingrediente predefinido do sistema (não editável); false: cadastrado pelo usuário
   precos: PrecoFornecedor[]; // um ingrediente pode ter preços de vários fornecedores
 }
 
 export interface ItemReceita {
   ingredienteId: string;
-  quantidade: number; // na mesma unidade do ingrediente
+  quantidade: number;
+  // Unidade em que a quantidade foi informada. Pode ser diferente da unidade do ingrediente
+  // (ex.: o preço é por kg, mas a receita usa 300 g), desde que seja da mesma natureza (massa, volume ou contagem).
+  unidade: UnidadeMedida;
 }
 
 export interface Produto {

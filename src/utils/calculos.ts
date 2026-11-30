@@ -1,4 +1,5 @@
 import { Ingrediente, Produto, CustoProduto, PrecoFornecedor } from '../types';
+import { converterQuantidade } from './unidades';
 
 /** Retorna o preço mais barato entre os fornecedores cadastrados de um ingrediente. */
 export function melhorPreco(ingrediente: Ingrediente): PrecoFornecedor | null {
@@ -22,7 +23,11 @@ export function calcularCustoProduto(
     if (!ingrediente) return total;
     const preco = melhorPreco(ingrediente);
     if (!preco) return total;
-    return total + preco.preco * item.quantidade;
+    // O preço é por unidade do ingrediente (ex.: R$/kg); a receita pode usar outra unidade (ex.: g).
+    // Se forem de naturezas diferentes (ex.: g e ml), não há conversão correta: o item não entra na conta.
+    const quantidade = converterQuantidade(item.quantidade, item.unidade, ingrediente.unidade);
+    if (quantidade === null) return total;
+    return total + preco.preco * quantidade;
   }, 0);
 
   const rendimento = produto.rendimento > 0 ? produto.rendimento : 1;
