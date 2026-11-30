@@ -51,9 +51,3 @@ export interface CustoProduto {
   lucroUnitario: number;
   margemLucro: number; // percentual, ex.: 0.42 = 42%
 }
-
-export interface ItemListaCompras {
-  ingredienteId: string;
-  quantidadeNecessaria: number;
-  melhorPreco: PrecoFornecedor & { fornecedorNome: string };
-}
