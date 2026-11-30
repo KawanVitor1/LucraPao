@@ -33,13 +33,6 @@ export default function TabsLayout() {
           tabBarIcon: ({ color }) => <Text style={{ color, fontSize: 18 }}>🥐</Text>,
         }}
       />
-      <Tabs.Screen
-        name="compras"
-        options={{
-          title: 'Compras',
-          tabBarIcon: ({ color }) => <Text style={{ color, fontSize: 18 }}>🛒</Text>,
-        }}
-      />
     </Tabs>
   );
 }
