@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { Stack } from 'expo-router';
 import { SQLiteProvider, type SQLiteDatabase } from 'expo-sqlite';
 import { Carregando } from '../components/Carregando';
-import { ErroBanco } from '../components/ErroBanco';
+import { ErroBanco, zerarTentativasDoBanco } from '../components/ErroBanco';
 import { migrarBanco, NOME_BANCO } from '../database/migrations';
 
 // Abre o banco uma vez para o app inteiro. As telas acessam com useSQLiteContext()
@@ -13,6 +13,7 @@ export default function RootLayout() {
   // useCallback mantém a mesma função entre renders: o SQLiteProvider reabre o banco se `onInit` mudar.
   const iniciarBanco = useCallback(async (db: SQLiteDatabase) => {
     await migrarBanco(db);
+    zerarTentativasDoBanco();
     setPronto(true);
   }, []);
 
