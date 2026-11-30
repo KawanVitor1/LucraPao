@@ -9,17 +9,45 @@ import {
   SafeAreaView,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
 import { ProdutoCard } from '../components/ProdutoCard';
 import { Carregando } from '../components/Carregando';
-import { useIngredientes, useProdutos } from '../database/hooks';
+import { useIngredientes, useProdutosComRecarga } from '../database/hooks';
+import { excluirProduto } from '../database/produtosRepository';
+import { Produto } from '../types';
+import { confirmar } from '../utils/confirmar';
 import { colors, radius, spacing, typography, shadow } from '../theme/theme';
 
 export function ProdutosScreen() {
   const router = useRouter();
-  const produtos = useProdutos();
+  const db = useSQLiteContext();
+  const { produtos, recarregar } = useProdutosComRecarga();
   const ingredientes = useIngredientes();
   const [busca, setBusca] = useState('');
   const [categoriaEscolhida, setCategoriaEscolhida] = useState('Todos');
+  const [mensagem, setMensagem] = useState<{ texto: string; erro: boolean } | null>(null);
+
+  function mostrarMensagem(texto: string, erro = false) {
+    setMensagem({ texto, erro });
+    setTimeout(() => setMensagem(null), 4000);
+  }
+
+  // Pergunta antes de excluir; depois recarrega a lista, que passa a mostrar só o que sobrou no banco.
+  async function excluir(produto: Produto) {
+    const confirmado = await confirmar(
+      'Excluir produto',
+      `Tem certeza que deseja excluir "${produto.nome}"? Essa ação não pode ser desfeita.`
+    );
+    if (!confirmado) return;
+
+    try {
+      await excluirProduto(db, produto.id);
+      await recarregar();
+      mostrarMensagem(`Produto "${produto.nome}" excluído.`);
+    } catch {
+      mostrarMensagem(`Não foi possível excluir "${produto.nome}". Tente novamente.`, true);
+    }
+  }
 
   // As categorias vêm dos produtos salvos; mudam quando um produto é criado, editado ou excluído.
   const categorias = useMemo(
@@ -47,6 +75,12 @@ export function ProdutosScreen() {
           <Text style={styles.botaoNovoTexto}>+ Novo</Text>
         </Pressable>
       </View>
+
+      {mensagem && (
+        <Text style={[styles.mensagem, mensagem.erro ? styles.mensagemErro : styles.mensagemSucesso]}>
+          {mensagem.texto}
+        </Text>
+      )}
 
       <TextInput
         style={styles.busca}
@@ -92,6 +126,7 @@ export function ProdutosScreen() {
             ingredientes={ingredientes}
             onVisualizar={() => router.push(`/produto/${item.id}`)}
             onEditar={() => router.push(`/produto/editar/${item.id}`)}
+            onExcluir={() => excluir(item)}
           />
         )}
       />
@@ -140,6 +175,14 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   // Na Web, a lista horizontal cresce na vertical e estica os chips; flexGrow: 0 mantém a altura do conteúdo.
+  mensagem: {
+    fontSize: typography.size.body,
+    fontWeight: typography.weight.medium,
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.md,
+  },
+  mensagemSucesso: { color: colors.profit },
+  mensagemErro: { color: colors.cost },
   filtrosLista: {
     flexGrow: 0,
   },
