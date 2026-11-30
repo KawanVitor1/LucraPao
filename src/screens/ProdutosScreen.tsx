@@ -10,23 +10,34 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ProdutoCard } from '../components/ProdutoCard';
-import { produtos, ingredientes } from '../data/mockData';
+import { Carregando } from '../components/Carregando';
+import { useIngredientes, useProdutos } from '../database/hooks';
 import { colors, radius, spacing, typography, shadow } from '../theme/theme';
-
-const CATEGORIAS = ['Todos', ...Array.from(new Set(produtos.map((p) => p.categoria)))];
 
 export function ProdutosScreen() {
   const router = useRouter();
+  const produtos = useProdutos();
+  const ingredientes = useIngredientes();
   const [busca, setBusca] = useState('');
-  const [categoria, setCategoria] = useState('Todos');
+  const [categoriaEscolhida, setCategoriaEscolhida] = useState('Todos');
+
+  // As categorias vêm dos produtos salvos; mudam quando um produto é criado, editado ou excluído.
+  const categorias = useMemo(
+    () => ['Todos', ...Array.from(new Set((produtos ?? []).map((p) => p.categoria).filter(Boolean)))],
+    [produtos]
+  );
+  // Se a categoria escolhida deixou de existir (ex.: o último produto dela foi excluído), volta para "Todos".
+  const categoria = categorias.includes(categoriaEscolhida) ? categoriaEscolhida : 'Todos';
 
   const produtosFiltrados = useMemo(() => {
-    return produtos.filter((p) => {
+    return (produtos ?? []).filter((p) => {
       const combinaBusca = p.nome.toLowerCase().includes(busca.toLowerCase());
       const combinaCategoria = categoria === 'Todos' || p.categoria === categoria;
       return combinaBusca && combinaCategoria;
     });
-  }, [busca, categoria]);
+  }, [produtos, busca, categoria]);
+
+  if (!produtos || !ingredientes) return <Carregando />;
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -48,7 +59,7 @@ export function ProdutosScreen() {
       <FlatList
         horizontal
         showsHorizontalScrollIndicator={false}
-        data={CATEGORIAS}
+        data={categorias}
         keyExtractor={(item) => item}
         style={styles.filtrosLista}
         contentContainerStyle={styles.filtros}
@@ -56,7 +67,7 @@ export function ProdutosScreen() {
           const ativo = item === categoria;
           return (
             <Pressable
-              onPress={() => setCategoria(item)}
+              onPress={() => setCategoriaEscolhida(item)}
               style={[styles.filtroChip, ativo && styles.filtroChipAtivo]}
             >
               <Text style={[styles.filtroTexto, ativo && styles.filtroTextoAtivo]}>{item}</Text>
