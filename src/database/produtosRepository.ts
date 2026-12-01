@@ -11,6 +11,7 @@ interface ProdutoLinha {
   categoria: string;
   rendimento: number;
   preco_venda: number;
+  outros_custos: number;
   imagem_emoji: string;
 }
 
@@ -35,6 +36,7 @@ function montarProduto(linha: ProdutoLinha, itens: ItemLinha[]): Produto {
     categoria: linha.categoria,
     rendimento: linha.rendimento,
     precoVenda: linha.preco_venda,
+    outrosCustos: linha.outros_custos,
     imagemEmoji: linha.imagem_emoji,
     itensReceita: itens
       .filter((item) => item.produto_id === linha.id)
@@ -83,13 +85,14 @@ export async function criarProduto(db: SQLiteDatabase, dados: DadosProduto): Pro
   const id = gerarId();
   await db.withTransactionAsync(async () => {
     await db.runAsync(
-      `INSERT INTO produtos (id, nome, categoria, rendimento, preco_venda, imagem_emoji)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO produtos (id, nome, categoria, rendimento, preco_venda, outros_custos, imagem_emoji)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
       id,
       dados.nome,
       dados.categoria,
       dados.rendimento,
       dados.precoVenda,
+      dados.outrosCustos,
       dados.imagemEmoji
     );
     await gravarItens(db, id, dados.itensReceita);
@@ -102,12 +105,13 @@ export async function atualizarProduto(db: SQLiteDatabase, produto: Produto): Pr
   await db.withTransactionAsync(async () => {
     await db.runAsync(
       `UPDATE produtos
-          SET nome = ?, categoria = ?, rendimento = ?, preco_venda = ?, imagem_emoji = ?
+          SET nome = ?, categoria = ?, rendimento = ?, preco_venda = ?, outros_custos = ?, imagem_emoji = ?
         WHERE id = ?`,
       produto.nome,
       produto.categoria,
       produto.rendimento,
       produto.precoVenda,
+      produto.outrosCustos,
       produto.imagemEmoji,
       produto.id
     );

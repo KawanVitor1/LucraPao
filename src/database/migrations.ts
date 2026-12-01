@@ -6,7 +6,7 @@ export const NOME_BANCO = 'lucrapao.db';
 
 // Versão do esquema, guardada pelo próprio SQLite em PRAGMA user_version.
 // Para alterar o esquema no futuro: some 1 aqui e acrescente um bloco `if (versao < N)` abaixo.
-const VERSAO_ATUAL = 3;
+const VERSAO_ATUAL = 4;
 
 const ESQUEMA_V1 = `
   CREATE TABLE fornecedores (
@@ -122,6 +122,12 @@ export async function migrarBanco(db: SQLiteDatabase) {
       for (const ingrediente of ingredientesIniciais) {
         await db.runAsync('UPDATE ingredientes SET padrao = 1 WHERE id = ?', ingrediente.id);
       }
+    }
+
+    // Versão 4: "outros custos" da receita (embalagem, gás, mão de obra...). Produtos antigos ficam com 0,
+    // então o custo e a margem deles não mudam.
+    if (versao < 4) {
+      await db.execAsync('ALTER TABLE produtos ADD COLUMN outros_custos REAL NOT NULL DEFAULT 0;');
     }
 
     await db.execAsync(`PRAGMA user_version = ${VERSAO_ATUAL};`);

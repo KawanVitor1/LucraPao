@@ -38,6 +38,8 @@ export interface Produto {
   itensReceita: ItemReceita[];
   precoVenda: number;
   rendimento: number; // quantas unidades a receita produz
+  // Custos que não são ingredientes (embalagem, gás, mão de obra...), em R$ para a receita inteira.
+  outrosCustos: number;
   imagemEmoji: string; // placeholder visual leve, sem depender de upload de imagem
 }
 
@@ -57,7 +59,9 @@ export interface ItemIgnorado {
 }
 
 export interface CustoProduto {
-  custoTotalReceita: number;
+  custoIngredientes: number; // soma dos ingredientes
+  outrosCustos: number; // embalagem, gás, mão de obra... (informado pelo usuário)
+  custoTotalReceita: number; // ingredientes + outros custos
   custoUnitario: number;
   // null quando o produto ainda não tem preço de venda: sem preço não existe lucro nem margem.
   lucroUnitario: number | null;
