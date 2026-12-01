@@ -49,9 +49,19 @@ export interface HistoricoCusto {
 
 // --- Tipos derivados/calculados ---
 
+/** Item da receita que não entrou no custo, e por quê. */
+export interface ItemIgnorado {
+  ingredienteId: string;
+  nome: string;
+  motivo: 'ingrediente-nao-encontrado' | 'sem-preco' | 'unidade-incompativel';
+}
+
 export interface CustoProduto {
   custoTotalReceita: number;
   custoUnitario: number;
-  lucroUnitario: number;
-  margemLucro: number; // percentual, ex.: 0.42 = 42%
+  // null quando o produto ainda não tem preço de venda: sem preço não existe lucro nem margem.
+  lucroUnitario: number | null;
+  margemLucro: number | null; // fração, ex.: 0.42 = 42%
+  // Itens da receita que ficaram fora do custo. Se houver algum, o custo está incompleto (menor que o real).
+  itensIgnorados: ItemIgnorado[];
 }

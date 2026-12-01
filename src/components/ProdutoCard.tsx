@@ -1,7 +1,12 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Produto, Ingrediente } from '../types';
-import { calcularCustoProduto, formatarMoeda, formatarPercentual } from '../utils/calculos';
+import {
+  calcularCustoProduto,
+  formatarMoeda,
+  formatarMoedaPrecisa,
+  formatarPercentual,
+} from '../utils/calculos';
 import { colors, radius, spacing, typography, shadow } from '../theme/theme';
 
 interface ProdutoCardProps {
@@ -19,11 +24,16 @@ export function ProdutoCard({
   onEditar,
   onExcluir,
 }: ProdutoCardProps) {
-  const { custoUnitario, lucroUnitario, margemLucro } = calcularCustoProduto(
+  const { custoUnitario, lucroUnitario, margemLucro, itensIgnorados } = calcularCustoProduto(
     produto,
     ingredientes
   );
-  const lucroPositivo = lucroUnitario >= 0;
+  const semPrecoDeVenda = lucroUnitario === null;
+  const lucroPositivo = (lucroUnitario ?? 0) >= 0;
+  const custoIncompleto = itensIgnorados.length > 0;
+  // Sem preço de venda não há margem: o selo fica neutro (cinza) em vez de verde ou vermelho.
+  const corDoSelo = semPrecoDeVenda ? colors.textSecondary : lucroPositivo ? colors.profit : colors.cost;
+  const fundoDoSelo = semPrecoDeVenda ? colors.surfaceAlt : lucroPositivo ? colors.profitBg : colors.costBg;
 
   return (
     <View style={styles.card}>
@@ -41,23 +51,25 @@ export function ProdutoCard({
 
         <View style={styles.linhaValores}>
           <Text style={styles.custoTexto}>
-            Custo: <Text style={styles.custoValor}>{formatarMoeda(custoUnitario)}</Text>
+            Custo: <Text style={styles.custoValor}>{formatarMoedaPrecisa(custoUnitario)}</Text>
+            {custoIncompleto && (
+              <Text style={styles.custoValor} accessibilityLabel="custo incompleto">
+                {' '}
+                ⚠
+              </Text>
+            )}
           </Text>
           <Text style={styles.vendaTexto}>
-            Venda: <Text style={styles.vendaValor}>{formatarMoeda(produto.precoVenda)}</Text>
+            Venda:{' '}
+            <Text style={styles.vendaValor}>
+              {produto.precoVenda > 0 ? formatarMoeda(produto.precoVenda) : '—'}
+            </Text>
           </Text>
         </View>
       </View>
 
-      <View
-        style={[
-          styles.margemBadge,
-          { backgroundColor: lucroPositivo ? colors.profitBg : colors.costBg },
-        ]}
-      >
-        <Text
-          style={[styles.margemValor, { color: lucroPositivo ? colors.profit : colors.cost }]}
-        >
+      <View style={[styles.margemBadge, { backgroundColor: fundoDoSelo }]}>
+        <Text style={[styles.margemValor, { color: corDoSelo }]}>
           {formatarPercentual(margemLucro)}
         </Text>
         <Text style={styles.margemLabel}>margem</Text>
