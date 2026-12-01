@@ -12,6 +12,7 @@ import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { Carregando } from '../components/Carregando';
 import { NovoIngredienteForm } from '../components/NovoIngredienteForm';
+import { ResumoCusto } from '../components/ResumoCusto';
 import { SeletorUnidade } from '../components/SeletorUnidade';
 import { useIngredientesComRecarga } from '../database/hooks';
 import {
@@ -22,7 +23,7 @@ import {
 } from '../database/ingredientesRepository';
 import { atualizarProduto, criarProduto, DadosProduto } from '../database/produtosRepository';
 import { Ingrediente, ItemReceita, Produto, UnidadeMedida } from '../types';
-import { calcularCustoProduto, formatarMoeda, formatarPercentual, melhorPreco } from '../utils/calculos';
+import { calcularCustoProduto, formatarMoeda, melhorPreco } from '../utils/calculos';
 import {
   converterQuantidade,
   filtrarEntradaNumerica,
@@ -31,7 +32,7 @@ import {
   rotuloUnidade,
   unidadesCompativeis,
 } from '../utils/unidades';
-import { colors, radius, spacing, typography, shadow } from '../theme/theme';
+import { colors, radius, spacing, typography } from '../theme/theme';
 
 interface ProdutoFormScreenProps {
   produtoExistente?: Produto; // se vier preenchido, tela funciona como edição
@@ -54,8 +55,11 @@ export function ProdutoFormScreen({ produtoExistente }: ProdutoFormScreenProps) 
   const [erro, setErro] = useState<string | null>(null);
   const [nome, setNome] = useState(produtoExistente?.nome ?? '');
   const [categoria, setCategoria] = useState(produtoExistente?.categoria ?? '');
-  const [rendimento, setRendimento] = useState(String(produtoExistente?.rendimento ?? '1'));
-  const [precoVenda, setPrecoVenda] = useState(String(produtoExistente?.precoVenda ?? ''));
+  // Rendimento e preço ficam como TEXTO enquanto o usuário digita (aceita vírgula: "12,50" e "0,5").
+  const [rendimento, setRendimento] = useState(numeroParaCampo(produtoExistente?.rendimento ?? 1));
+  const [precoVenda, setPrecoVenda] = useState(
+    produtoExistente && produtoExistente.precoVenda > 0 ? numeroParaCampo(produtoExistente.precoVenda) : ''
+  );
   const [itensReceita, setItensReceita] = useState<ItemReceita[]>(
     produtoExistente?.itensReceita ?? []
   );
@@ -75,8 +79,8 @@ export function ProdutoFormScreen({ produtoExistente }: ProdutoFormScreenProps) 
       id: produtoExistente?.id ?? 'novo',
       nome,
       categoria,
-      rendimento: Number(rendimento) || 1,
-      precoVenda: Number(precoVenda) || 0,
+      rendimento: lerQuantidade(rendimento) ?? 0,
+      precoVenda: lerQuantidade(precoVenda) ?? 0,
       itensReceita,
       imagemEmoji: produtoExistente?.imagemEmoji ?? '🧁',
     }),
@@ -84,7 +88,6 @@ export function ProdutoFormScreen({ produtoExistente }: ProdutoFormScreenProps) 
   );
 
   const custo = calcularCustoProduto(produtoCalculado, todosIngredientes);
-  const lucroPositivo = custo.lucroUnitario >= 0;
 
   function voltar() {
     if (router.canGoBack()) {
@@ -98,6 +101,15 @@ export function ProdutoFormScreen({ produtoExistente }: ProdutoFormScreenProps) 
     if (salvando) return;
     if (!nome.trim()) {
       setErro('Informe o nome do produto.');
+      return;
+    }
+    if (produtoCalculado.rendimento <= 0) {
+      setErro('Informe quantas unidades a receita rende (maior que zero).');
+      return;
+    }
+    // Campo preenchido mas que não é um número (ex.: "abc"): avisa em vez de salvar R$ 0,00 sem ninguém perceber.
+    if (precoVenda.trim() !== '' && lerQuantidade(precoVenda) === null) {
+      setErro('O preço de venda não é um número válido. Use, por exemplo, 12,50.');
       return;
     }
 
@@ -256,7 +268,7 @@ export function ProdutoFormScreen({ produtoExistente }: ProdutoFormScreenProps) 
               style={styles.input}
               keyboardType="numeric"
               value={rendimento}
-              onChangeText={setRendimento}
+              onChangeText={(texto) => setRendimento(filtrarEntradaNumerica(texto))}
             />
           </Campo>
         </View>
@@ -268,7 +280,7 @@ export function ProdutoFormScreen({ produtoExistente }: ProdutoFormScreenProps) 
             placeholder="R$ 0,00"
             placeholderTextColor={colors.textSecondary}
             value={precoVenda}
-            onChangeText={setPrecoVenda}
+            onChangeText={(texto) => setPrecoVenda(filtrarEntradaNumerica(texto))}
           />
         </Campo>
 
@@ -392,24 +404,7 @@ export function ProdutoFormScreen({ produtoExistente }: ProdutoFormScreenProps) 
           />
         )}
 
-        <View style={styles.resumoCard}>
-          <Text style={styles.resumoTitulo}>Resumo de custo</Text>
-          <LinhaResumo label="Custo total da receita" valor={formatarMoeda(custo.custoTotalReceita)} />
-          <LinhaResumo label="Custo por unidade" valor={formatarMoeda(custo.custoUnitario)} />
-          <View style={styles.divisor} />
-          <LinhaResumo
-            label="Lucro por unidade"
-            valor={formatarMoeda(custo.lucroUnitario)}
-            destaque
-            positivo={lucroPositivo}
-          />
-          <LinhaResumo
-            label="Margem de lucro"
-            valor={formatarPercentual(custo.margemLucro)}
-            destaque
-            positivo={lucroPositivo}
-          />
-        </View>
+        <ResumoCusto custo={custo} />
 
         {erro && <Text style={styles.erro}>{erro}</Text>}
 
@@ -438,33 +433,6 @@ function Campo({
     <View style={[styles.campo, flex ? { flex } : undefined]}>
       <Text style={styles.label}>{label}</Text>
       {children}
-    </View>
-  );
-}
-
-function LinhaResumo({
-  label,
-  valor,
-  destaque,
-  positivo,
-}: {
-  label: string;
-  valor: string;
-  destaque?: boolean;
-  positivo?: boolean;
-}) {
-  return (
-    <View style={styles.linhaResumo}>
-      <Text style={styles.resumoLabel}>{label}</Text>
-      <Text
-        style={[
-          styles.resumoValor,
-          destaque && styles.resumoValorDestaque,
-          destaque && { color: positivo ? colors.profit : colors.cost },
-        ]}
-      >
-        {valor}
-      </Text>
     </View>
   );
 }
@@ -619,42 +587,6 @@ const styles = StyleSheet.create({
     fontSize: typography.size.label,
     color: colors.crust,
     fontWeight: typography.weight.bold,
-  },
-  resumoCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    marginTop: spacing.md,
-    ...shadow.card,
-  },
-  resumoTitulo: {
-    fontSize: typography.size.h2,
-    fontWeight: typography.weight.bold,
-    color: colors.textPrimary,
-    marginBottom: spacing.sm,
-  },
-  linhaResumo: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: spacing.xs,
-  },
-  resumoLabel: {
-    fontSize: typography.size.body,
-    color: colors.textSecondary,
-  },
-  resumoValor: {
-    fontSize: typography.size.body,
-    color: colors.textPrimary,
-    fontWeight: typography.weight.medium,
-  },
-  resumoValorDestaque: {
-    fontSize: typography.size.h2,
-    fontWeight: typography.weight.bold,
-  },
-  divisor: {
-    height: 1,
-    backgroundColor: colors.border,
-    marginVertical: spacing.sm,
   },
   botaoSalvar: {
     backgroundColor: colors.crust,

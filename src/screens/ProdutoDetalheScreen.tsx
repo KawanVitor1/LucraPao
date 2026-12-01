@@ -3,10 +3,11 @@ import { View, Text, StyleSheet, ScrollView, Pressable, SafeAreaView } from 'rea
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { Carregando } from '../components/Carregando';
+import { ResumoCusto } from '../components/ResumoCusto';
 import { useIngredientes } from '../database/hooks';
 import { excluirProduto } from '../database/produtosRepository';
 import { Produto } from '../types';
-import { calcularCustoProduto, formatarMoeda, formatarPercentual, melhorPreco } from '../utils/calculos';
+import { calcularCustoProduto, formatarMoeda, melhorPreco } from '../utils/calculos';
 import { confirmar } from '../utils/confirmar';
 import { formatarQuantidade, rotuloUnidade } from '../utils/unidades';
 import { colors, radius, spacing, typography, shadow } from '../theme/theme';
@@ -25,7 +26,6 @@ export function ProdutoDetalheScreen({ produto }: ProdutoDetalheScreenProps) {
 
   const todosIngredientes = ingredientesBanco;
   const custo = calcularCustoProduto(produto, todosIngredientes);
-  const lucroPositivo = custo.lucroUnitario >= 0;
 
   async function excluir() {
     if (excluindo) return;
@@ -99,24 +99,7 @@ export function ProdutoDetalheScreen({ produto }: ProdutoDetalheScreenProps) {
           );
         })}
 
-        <View style={styles.resumoCard}>
-          <Text style={styles.resumoTitulo}>Resumo de custo</Text>
-          <LinhaResumo label="Custo total da receita" valor={formatarMoeda(custo.custoTotalReceita)} />
-          <LinhaResumo label="Custo por unidade" valor={formatarMoeda(custo.custoUnitario)} />
-          <View style={styles.divisor} />
-          <LinhaResumo
-            label="Lucro por unidade"
-            valor={formatarMoeda(custo.lucroUnitario)}
-            destaque
-            positivo={lucroPositivo}
-          />
-          <LinhaResumo
-            label="Margem de lucro"
-            valor={formatarPercentual(custo.margemLucro)}
-            destaque
-            positivo={lucroPositivo}
-          />
-        </View>
+        <ResumoCusto custo={custo} />
 
         <Pressable
           style={styles.botaoEditar}
@@ -142,33 +125,6 @@ function Info({ label, valor }: { label: string; valor: string }) {
     <View style={styles.info}>
       <Text style={styles.infoLabel}>{label}</Text>
       <Text style={styles.infoValor}>{valor}</Text>
-    </View>
-  );
-}
-
-function LinhaResumo({
-  label,
-  valor,
-  destaque,
-  positivo,
-}: {
-  label: string;
-  valor: string;
-  destaque?: boolean;
-  positivo?: boolean;
-}) {
-  return (
-    <View style={styles.linhaResumo}>
-      <Text style={styles.resumoLabel}>{label}</Text>
-      <Text
-        style={[
-          styles.resumoValor,
-          destaque && styles.resumoValorDestaque,
-          destaque && { color: positivo ? colors.profit : colors.cost },
-        ]}
-      >
-        {valor}
-      </Text>
     </View>
   );
 }
@@ -248,32 +204,6 @@ const styles = StyleSheet.create({
     fontWeight: typography.weight.bold,
     color: colors.textPrimary,
   },
-  resumoCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    marginTop: spacing.md,
-    ...shadow.card,
-  },
-  resumoTitulo: {
-    fontSize: typography.size.h2,
-    fontWeight: typography.weight.bold,
-    color: colors.textPrimary,
-    marginBottom: spacing.sm,
-  },
-  linhaResumo: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: spacing.xs,
-  },
-  resumoLabel: { fontSize: typography.size.body, color: colors.textSecondary },
-  resumoValor: {
-    fontSize: typography.size.body,
-    color: colors.textPrimary,
-    fontWeight: typography.weight.medium,
-  },
-  resumoValorDestaque: { fontSize: typography.size.h2, fontWeight: typography.weight.bold },
-  divisor: { height: 1, backgroundColor: colors.border, marginVertical: spacing.sm },
   botaoEditar: {
     backgroundColor: colors.crust,
     borderRadius: radius.md,
