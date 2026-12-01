@@ -59,7 +59,9 @@ export function calcularCustoProduto(
     return total + preco.preco * quantidade;
   }, 0);
 
-  const custoTotalReceita = arredondar(somaDosItens);
+  const custoIngredientes = arredondar(somaDosItens);
+  const outrosCustos = produto.outrosCustos > 0 ? arredondar(produto.outrosCustos) : 0;
+  const custoTotalReceita = arredondar(custoIngredientes + outrosCustos);
   const rendimento = produto.rendimento > 0 ? produto.rendimento : 1;
   const custoUnitario = arredondar(custoTotalReceita / rendimento);
 
@@ -68,7 +70,29 @@ export function calcularCustoProduto(
   const margemLucro =
     lucroUnitario !== null ? arredondar(lucroUnitario / produto.precoVenda) : null;
 
-  return { custoTotalReceita, custoUnitario, lucroUnitario, margemLucro, itensIgnorados };
+  return {
+    custoIngredientes,
+    outrosCustos,
+    custoTotalReceita,
+    custoUnitario,
+    lucroUnitario,
+    margemLucro,
+    itensIgnorados,
+  };
+}
+
+/**
+ * Preço de venda necessário para chegar a uma margem desejada: preço = custo ÷ (1 − margem).
+ * Ex.: custo R$ 2,00 e margem de 60% => R$ 5,00 (lucro R$ 3,00 = 60% de R$ 5,00).
+ * O resultado sobe para o centavo seguinte, para a margem real nunca ficar abaixo da desejada.
+ * Devolve null quando não dá para calcular: margem fora de 0 a 99,9% ou custo zerado.
+ */
+export function calcularPrecoSugerido(custoUnitario: number, margemDesejada: number): number | null {
+  if (!(margemDesejada >= 0) || margemDesejada >= 1) return null;
+  if (!(custoUnitario > 0)) return null;
+  const preco = custoUnitario / (1 - margemDesejada);
+  // -1e-9 evita subir um centavo à toa quando a conta já dá um valor exato (ex.: 5,0000000001).
+  return Math.ceil(preco * 100 - 1e-9) / 100;
 }
 
 const TEXTO_DO_MOTIVO: Record<ItemIgnorado['motivo'], string> = {

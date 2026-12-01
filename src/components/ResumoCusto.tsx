@@ -24,6 +24,12 @@ export function ResumoCusto({ custo }: ResumoCustoProps) {
   return (
     <View style={styles.card}>
       <Text style={styles.titulo}>Resumo de custo</Text>
+      {custo.outrosCustos > 0 && (
+        <>
+          <Linha label="Ingredientes" valor={formatarMoeda(custo.custoIngredientes)} />
+          <Linha label="Outros custos" valor={formatarMoeda(custo.outrosCustos)} />
+        </>
+      )}
       <Linha label="Custo total da receita" valor={formatarMoeda(custo.custoTotalReceita)} />
       <Linha label="Custo por unidade" valor={formatarMoedaPrecisa(custo.custoUnitario)} />
       <View style={styles.divisor} />

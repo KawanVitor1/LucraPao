@@ -3,6 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   calcularCustoProduto,
+  calcularPrecoSugerido,
   descreverItensIgnorados,
   formatarMoeda,
   formatarMoedaOuTraco,
@@ -18,12 +19,13 @@ const ingrediente = (id, unidade, preco, nome = id) => ({
   padrao: false,
   precos: preco === null ? [] : [{ fornecedorId: 'f', preco, atualizadoEm: '2026-01-01' }],
 });
-const produto = (itensReceita, rendimento, precoVenda) => ({
+const produto = (itensReceita, rendimento, precoVenda, outrosCustos = 0) => ({
   id: 'p',
   nome: 'p',
   categoria: '',
   rendimento,
   precoVenda,
+  outrosCustos,
   imagemEmoji: '',
   itensReceita,
 });
@@ -140,4 +142,68 @@ test('formatação: moeda, moeda precisa, traço e percentual', () => {
   assert.equal(formatarPercentual(1), '100%');
   assert.equal(formatarPercentual(-0.25), '-25%');
   assert.equal(formatarPercentual(0), '0%');
+});
+
+test('outros custos (embalagem, gás...) somam ao custo dos ingredientes', () => {
+  // ingredientes 2,47 + outros 2,00 = 4,47; rende 4 => 1,1175 por unidade; vende a R$ 5
+  const ings = [ingrediente('farinha', 'kg', 3.9), ingrediente('ovos', 'unidade', 0.65)];
+  const r = calcularCustoProduto(
+    produto([item('farinha', 0.3, 'kg'), item('ovos', 2, 'unidade')], 4, 5, 2),
+    ings
+  );
+  quase(r.custoIngredientes, 2.47);
+  quase(r.outrosCustos, 2);
+  quase(r.custoTotalReceita, 4.47);
+  quase(r.custoUnitario, 1.1175);
+  quase(r.lucroUnitario, 3.8825);
+  quase(r.margemLucro, 0.7765);
+});
+
+test('sem outros custos nada muda: total = ingredientes', () => {
+  const r = calcularCustoProduto(produto([item('a', 1, 'kg')], 1, 10), [ingrediente('a', 'kg', 4)]);
+  assert.equal(r.outrosCustos, 0);
+  assert.equal(r.custoTotalReceita, r.custoIngredientes);
+});
+
+test('outros custos negativos, vazios ou inválidos são tratados como zero', () => {
+  const ings = [ingrediente('a', 'kg', 4)];
+  for (const valor of [-5, NaN, undefined, null]) {
+    const r = calcularCustoProduto({ ...produto([item('a', 1, 'kg')], 1, 10), outrosCustos: valor }, ings);
+    assert.equal(r.outrosCustos, 0, String(valor));
+    assert.equal(r.custoTotalReceita, 4);
+  }
+});
+
+test('outros custos sozinhos já formam o custo (receita sem ingredientes)', () => {
+  const r = calcularCustoProduto(produto([], 2, 5, 3), []);
+  assert.equal(r.custoTotalReceita, 3);
+  assert.equal(r.custoUnitario, 1.5);
+});
+
+test('preço sugerido: preço = custo ÷ (1 − margem), arredondado para cima no centavo', () => {
+  assert.equal(calcularPrecoSugerido(2, 0.6), 5); // lucro 3 = 60% de 5
+  assert.equal(calcularPrecoSugerido(1, 0.6), 2.5);
+  assert.equal(calcularPrecoSugerido(1.95, 0.6), 4.88); // 4,875 sobe para 4,88
+  assert.equal(calcularPrecoSugerido(1.95, 0), 1.95); // margem 0 = vender pelo custo
+  assert.equal(calcularPrecoSugerido(10, 0.5), 20);
+});
+
+test('preço sugerido: nunca fica abaixo da margem desejada', () => {
+  for (const custo of [0.17, 0.4875, 1.95, 3.333, 12.34]) {
+    for (const margem of [0.1, 0.25, 0.333, 0.6, 0.845, 0.9]) {
+      const preco = calcularPrecoSugerido(custo, margem);
+      const real = (preco - custo) / preco;
+      assert.ok(real >= margem - 1e-9, `custo ${custo}, margem ${margem}: preço ${preco} dá ${real}`);
+      assert.ok(real - margem < 0.02, `o arredondamento não pode distorcer a margem: ${real} x ${margem}`);
+    }
+  }
+});
+
+test('preço sugerido: casos que não dá para calcular devolvem null', () => {
+  assert.equal(calcularPrecoSugerido(2, 1), null, 'margem de 100% exigiria preço infinito');
+  assert.equal(calcularPrecoSugerido(2, 1.5), null);
+  assert.equal(calcularPrecoSugerido(2, -0.1), null);
+  assert.equal(calcularPrecoSugerido(2, NaN), null);
+  assert.equal(calcularPrecoSugerido(0, 0.5), null, 'sem custo não há o que sugerir');
+  assert.equal(calcularPrecoSugerido(-1, 0.5), null);
 });

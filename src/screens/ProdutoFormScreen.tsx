@@ -12,6 +12,7 @@ import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { Carregando } from '../components/Carregando';
 import { NovoIngredienteForm } from '../components/NovoIngredienteForm';
+import { PrecoSugerido } from '../components/PrecoSugerido';
 import { ResumoCusto } from '../components/ResumoCusto';
 import { SeletorUnidade } from '../components/SeletorUnidade';
 import { useIngredientesComRecarga } from '../database/hooks';
@@ -60,6 +61,11 @@ export function ProdutoFormScreen({ produtoExistente }: ProdutoFormScreenProps) 
   const [precoVenda, setPrecoVenda] = useState(
     produtoExistente && produtoExistente.precoVenda > 0 ? numeroParaCampo(produtoExistente.precoVenda) : ''
   );
+  const [outrosCustos, setOutrosCustos] = useState(
+    produtoExistente && produtoExistente.outrosCustos > 0
+      ? numeroParaCampo(produtoExistente.outrosCustos)
+      : ''
+  );
   const [itensReceita, setItensReceita] = useState<ItemReceita[]>(
     produtoExistente?.itensReceita ?? []
   );
@@ -81,10 +87,11 @@ export function ProdutoFormScreen({ produtoExistente }: ProdutoFormScreenProps) 
       categoria,
       rendimento: lerQuantidade(rendimento) ?? 0,
       precoVenda: lerQuantidade(precoVenda) ?? 0,
+      outrosCustos: lerQuantidade(outrosCustos) ?? 0,
       itensReceita,
       imagemEmoji: produtoExistente?.imagemEmoji ?? '🧁',
     }),
-    [nome, categoria, rendimento, precoVenda, itensReceita, produtoExistente]
+    [nome, categoria, rendimento, precoVenda, outrosCustos, itensReceita, produtoExistente]
   );
 
   const custo = calcularCustoProduto(produtoCalculado, todosIngredientes);
@@ -112,6 +119,10 @@ export function ProdutoFormScreen({ produtoExistente }: ProdutoFormScreenProps) 
       setErro('O preço de venda não é um número válido. Use, por exemplo, 12,50.');
       return;
     }
+    if (outrosCustos.trim() !== '' && lerQuantidade(outrosCustos) === null) {
+      setErro('Os outros custos não são um número válido. Use, por exemplo, 3,50.');
+      return;
+    }
 
     setSalvando(true);
     setErro(null);
@@ -121,6 +132,7 @@ export function ProdutoFormScreen({ produtoExistente }: ProdutoFormScreenProps) 
         categoria: categoria.trim(),
         rendimento: produtoCalculado.rendimento,
         precoVenda: produtoCalculado.precoVenda,
+        outrosCustos: produtoCalculado.outrosCustos,
         itensReceita,
         imagemEmoji: produtoCalculado.imagemEmoji,
       };
@@ -284,6 +296,21 @@ export function ProdutoFormScreen({ produtoExistente }: ProdutoFormScreenProps) 
           />
         </Campo>
 
+        <Campo label="Outros custos da receita (R$)">
+          <TextInput
+            style={styles.input}
+            keyboardType="decimal-pad"
+            placeholder="R$ 0,00"
+            placeholderTextColor={colors.textSecondary}
+            value={outrosCustos}
+            onChangeText={(texto) => setOutrosCustos(filtrarEntradaNumerica(texto))}
+          />
+          <Text style={styles.dicaCampo}>
+            Embalagem, gás, mão de obra... Informe o valor da receita inteira (não por unidade); ele é
+            somado ao custo dos ingredientes.
+          </Text>
+        </Campo>
+
         <Text style={styles.secaoTitulo}>Ingredientes da receita</Text>
 
         {itensReceita.length === 0 && (
@@ -405,6 +432,10 @@ export function ProdutoFormScreen({ produtoExistente }: ProdutoFormScreenProps) 
         )}
 
         <ResumoCusto custo={custo} />
+        <PrecoSugerido
+          custoUnitario={custo.custoUnitario}
+          onUsar={(preco) => setPrecoVenda(numeroParaCampo(preco))}
+        />
 
         {erro && <Text style={styles.erro}>{erro}</Text>}
 
@@ -481,6 +512,11 @@ const styles = StyleSheet.create({
     fontSize: typography.size.body,
     color: colors.textSecondary,
     marginBottom: spacing.md,
+  },
+  dicaCampo: {
+    fontSize: typography.size.caption,
+    color: colors.textSecondary,
+    marginTop: spacing.xs + 2,
   },
   linhaIngrediente: {
     backgroundColor: colors.surface,
