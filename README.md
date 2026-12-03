@@ -76,6 +76,14 @@ A proposta é permitir que pequenos produtores tenham uma visão mais clara de s
 O projeto também busca conectar produção, custos e compras, permitindo que uma alteração no preço dos ingredientes possa ser refletida no custo dos produtos.
 
 
+# 🎤 Apresentação
+
+Slides da apresentação do projeto na disciplina:
+
+- 📄 [Apresentação em PDF](docs/apresentacao/LucraPao-apresentacao.pdf) (abre direto no GitHub)
+- 📊 [Apresentação em PowerPoint](docs/apresentacao/LucraPao-apresentacao.pptx) (para baixar)
+
+
 # 👥 Membros da equipe
 | Nome | GitHub |
 | :--- | :--- |
