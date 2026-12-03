@@ -1,0 +1,18 @@
+{
+  "compilerOptions": {
+    "target": "es2020",
+    "module": "commonjs",
+    "moduleResolution": "node10",
+    "ignoreDeprecations": "6.0",
+    "strict": true,
+    "skipLibCheck": true,
+    "types": [],
+    "rootDir": "src",
+    "outDir": ".test-build"
+  },
+  "files": [
+    "src/utils/calculos.ts",
+    "src/utils/unidades.ts",
+    "src/utils/ingredientes.ts"
+  ]
+}

@@ -9,24 +9,63 @@ import {
   SafeAreaView,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
 import { ProdutoCard } from '../components/ProdutoCard';
-import { produtos, ingredientes } from '../data/mockData';
+import { Carregando } from '../components/Carregando';
+import { useIngredientes, useProdutosComRecarga } from '../database/hooks';
+import { excluirProduto } from '../database/produtosRepository';
+import { Produto } from '../types';
+import { confirmar } from '../utils/confirmar';
 import { colors, radius, spacing, typography, shadow } from '../theme/theme';
-
-const CATEGORIAS = ['Todos', ...Array.from(new Set(produtos.map((p) => p.categoria)))];
 
 export function ProdutosScreen() {
   const router = useRouter();
+  const db = useSQLiteContext();
+  const { produtos, recarregar } = useProdutosComRecarga();
+  const ingredientes = useIngredientes();
   const [busca, setBusca] = useState('');
-  const [categoria, setCategoria] = useState('Todos');
+  const [categoriaEscolhida, setCategoriaEscolhida] = useState('Todos');
+  const [mensagem, setMensagem] = useState<{ texto: string; erro: boolean } | null>(null);
+
+  function mostrarMensagem(texto: string, erro = false) {
+    setMensagem({ texto, erro });
+    setTimeout(() => setMensagem(null), 4000);
+  }
+
+  // Pergunta antes de excluir; depois recarrega a lista, que passa a mostrar só o que sobrou no banco.
+  async function excluir(produto: Produto) {
+    const confirmado = await confirmar(
+      'Excluir produto',
+      `Tem certeza que deseja excluir "${produto.nome}"? Essa ação não pode ser desfeita.`
+    );
+    if (!confirmado) return;
+
+    try {
+      await excluirProduto(db, produto.id);
+      await recarregar();
+      mostrarMensagem(`Produto "${produto.nome}" excluído.`);
+    } catch {
+      mostrarMensagem(`Não foi possível excluir "${produto.nome}". Tente novamente.`, true);
+    }
+  }
+
+  // As categorias vêm dos produtos salvos; mudam quando um produto é criado, editado ou excluído.
+  const categorias = useMemo(
+    () => ['Todos', ...Array.from(new Set((produtos ?? []).map((p) => p.categoria).filter(Boolean)))],
+    [produtos]
+  );
+  // Se a categoria escolhida deixou de existir (ex.: o último produto dela foi excluído), volta para "Todos".
+  const categoria = categorias.includes(categoriaEscolhida) ? categoriaEscolhida : 'Todos';
 
   const produtosFiltrados = useMemo(() => {
-    return produtos.filter((p) => {
+    return (produtos ?? []).filter((p) => {
       const combinaBusca = p.nome.toLowerCase().includes(busca.toLowerCase());
       const combinaCategoria = categoria === 'Todos' || p.categoria === categoria;
       return combinaBusca && combinaCategoria;
     });
-  }, [busca, categoria]);
+  }, [produtos, busca, categoria]);
+
+  if (!produtos || !ingredientes) return <Carregando />;
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -36,6 +75,12 @@ export function ProdutosScreen() {
           <Text style={styles.botaoNovoTexto}>+ Novo</Text>
         </Pressable>
       </View>
+
+      {mensagem && (
+        <Text style={[styles.mensagem, mensagem.erro ? styles.mensagemErro : styles.mensagemSucesso]}>
+          {mensagem.texto}
+        </Text>
+      )}
 
       <TextInput
         style={styles.busca}
@@ -48,14 +93,15 @@ export function ProdutosScreen() {
       <FlatList
         horizontal
         showsHorizontalScrollIndicator={false}
-        data={CATEGORIAS}
+        data={categorias}
         keyExtractor={(item) => item}
+        style={styles.filtrosLista}
         contentContainerStyle={styles.filtros}
         renderItem={({ item }) => {
           const ativo = item === categoria;
           return (
             <Pressable
-              onPress={() => setCategoria(item)}
+              onPress={() => setCategoriaEscolhida(item)}
               style={[styles.filtroChip, ativo && styles.filtroChipAtivo]}
             >
               <Text style={[styles.filtroTexto, ativo && styles.filtroTextoAtivo]}>{item}</Text>
@@ -78,7 +124,9 @@ export function ProdutosScreen() {
           <ProdutoCard
             produto={item}
             ingredientes={ingredientes}
-            onPress={() => router.push(`/produto/${item.id}`)}
+            onVisualizar={() => router.push(`/produto/${item.id}`)}
+            onEditar={() => router.push(`/produto/editar/${item.id}`)}
+            onExcluir={() => excluir(item)}
           />
         )}
       />
@@ -126,17 +174,29 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
+  // Na Web, a lista horizontal cresce na vertical e estica os chips; flexGrow: 0 mantém a altura do conteúdo.
+  mensagem: {
+    fontSize: typography.size.body,
+    fontWeight: typography.weight.medium,
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.md,
+  },
+  mensagemSucesso: { color: colors.profit },
+  mensagemErro: { color: colors.cost },
+  filtrosLista: {
+    flexGrow: 0,
+  },
   filtros: {
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
     gap: spacing.sm,
+    alignItems: 'center',
   },
   filtroChip: {
     borderRadius: radius.pill,
     paddingVertical: spacing.xs + 2,
     paddingHorizontal: spacing.md,
     backgroundColor: colors.surfaceAlt,
-    marginRight: spacing.sm,
   },
   filtroChipAtivo: {
     backgroundColor: colors.crust,
